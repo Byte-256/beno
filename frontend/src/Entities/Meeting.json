@@ -1,0 +1,100 @@
+{
+  "name": "Meeting",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Title of the meeting"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description or agenda of the meeting"
+    },
+    "proposed_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Proposed date and time for the meeting"
+    },
+    "alternative_dates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "description": "Alternative date/time options"
+    },
+    "location": {
+      "type": "string",
+      "description": "Meeting location or venue"
+    },
+    "location_type": {
+      "type": "string",
+      "enum": [
+        "in_person",
+        "virtual",
+        "hybrid"
+      ],
+      "default": "in_person"
+    },
+    "virtual_link": {
+      "type": "string",
+      "description": "Video call link if virtual/hybrid"
+    },
+    "invitees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "negotiating",
+              "accepted",
+              "declined",
+              "rescheduling"
+            ]
+          },
+          "response_notes": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "List of people invited to the meeting"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "negotiating",
+        "confirmed",
+        "cancelled",
+        "completed"
+      ],
+      "default": "draft"
+    },
+    "confirmed_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Final confirmed date after negotiation"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes about the meeting"
+    }
+  },
+  "required": [
+    "title",
+    "proposed_date",
+    "location"
+  ]
+}

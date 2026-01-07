@@ -1,0 +1,12 @@
+sessions
+.env
+run.sh
+frontend/dist
+**/node_modules
+.DS_Store
+.vscode
+.idea
+*.log
+*.sqlite3
+*.pyc
+__pycache__/

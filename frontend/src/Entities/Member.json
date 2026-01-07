@@ -1,0 +1,44 @@
+{
+  "name": "Member",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Full name of the member"
+    },
+    "phone": {
+      "type": "string",
+      "description": "WhatsApp phone number"
+    },
+    "email": {
+      "type": "string",
+      "description": "Email address"
+    },
+    "company": {
+      "type": "string",
+      "description": "Company or organization"
+    },
+    "role": {
+      "type": "string",
+      "description": "Job title or role"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notes about this contact"
+    },
+    "meetings_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of meetings with this member"
+    },
+    "last_meeting_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of last meeting"
+    }
+  },
+  "required": [
+    "name",
+    "phone"
+  ]
+}
