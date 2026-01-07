@@ -13,6 +13,7 @@ import sqlite3
 import os
 import requests
 import time
+from vault_integration import get_vault_security
 
 # Database setup
 DB_FILE = "benovolent_simple.db"
@@ -135,26 +136,25 @@ def log_request(method, path, body=None, headers=None):
         print(f"📤 Body: {body}")
     print("=" * 60)
 
+
 """
 
 """
+
+
 def send_whatsapp_message(phone, message):
     """Send WhatsApp message using WAHA API"""
     # WAHA API configuration
     url = "http://localhost:3000/api/sendText"
     headers = {
-            "Content-Type": "application/json",
-            "X-Api-Key": "4ed824a8ad8e493f83ea34f53f0b3be6"
+        "Content-Type": "application/json",
+        "X-Api-Key": "4ed824a8ad8e493f83ea34f53f0b3be6",
     }
 
     # Format phone number for WAHA (e.g., 910987654321@c.us)
     chat_id = f"{phone}@c.us"
-        
-    payload = {
-        "session": "default",
-        "chatId": chat_id,
-        "text": message
-    }
+
+    payload = {"session": "default", "chatId": chat_id, "text": message}
 
     print(f"📲 Attempting to send WhatsApp to {chat_id}...")
 
@@ -271,11 +271,47 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
             self.send_json_response({"error": "Endpoint not found"}, 404)
 
     def handle_create_meeting(self, data):
-        """Handle meeting creation"""
+        """Handle meeting creation with Vault security"""
         print(f"🎯 CREATING MEETING")
         print(f"📥 Data: {json.dumps(data, indent=2)}")
 
-        # Validation
+        # Extract user info from headers
+        user_id = (
+            self.headers.get("X-User-Id", "anonymous")
+            if hasattr(self, "headers")
+            else "anonymous"
+        )
+        user_role = (
+            self.headers.get("X-User-Role", "guest")
+            if hasattr(self, "headers")
+            else "guest"
+        )
+        user_data = {"id": user_id, "role": user_role}
+
+        # Apply Vault security validation
+        vault_security = get_vault_security(debug_mode=True)
+        sanitized_data, security_decisions = vault_security.validate_meeting_data(
+            user_data, data
+        )
+
+        # Check if request was blocked by Vault
+        if any(decision.get("action") == "block" for decision in security_decisions):
+            error_msg = "Request blocked by security policy"
+            print(f"🛡️ VAULT BLOCKED: {error_msg}")
+            self.send_json_response(
+                {
+                    "success": False,
+                    "detail": error_msg,
+                    "security_decisions": security_decisions,
+                },
+                403,
+            )
+            return
+
+        # Use sanitized data for further processing
+        data = sanitized_data
+
+        # Basic validation
         required_fields = ["title", "invitee_emails", "location"]
         missing_fields = [field for field in required_fields if not data.get(field)]
 
@@ -371,10 +407,11 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
                     if send_whatsapp_message(phone_number, message):
                         notified_invitees.append(email)
                 else:
-                    print(f"🤷 No phone number found for {email}, skipping notification.")
+                    print(
+                        f"🤷 No phone number found for {email}, skipping notification."
+                    )
 
             print(f"📣 Notified invitees: {notified_invitees}")
-
 
             conn.commit()
             conn.close()
@@ -382,7 +419,7 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
             print(f"✅ Meeting created: {meeting_id}")
             print(f"👥 Invitees added: {len(invitee_names)}")
 
-            # Return meeting data
+            # Return meeting data with security info
             meeting_response = {
                 "success": True,
                 "id": meeting_id,
@@ -399,7 +436,15 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
                 "host_id": "demo_user",
                 "created_at": now,
                 "updated_at": now,
+                "security_decisions": security_decisions,
+                "redactions": sanitized_data.get("redactions", []),
             }
+
+            # Log security report
+            security_report = vault_security.create_security_report(
+                sanitized_data, security_decisions
+            )
+            print(f"🛡️ SECURITY REPORT: {security_report}")
 
             self.send_json_response(meeting_response)
 
@@ -408,9 +453,49 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
             self.send_json_response({"success": False, "detail": str(e)}, 500)
 
     def handle_create_member(self, data):
-        """Handle member creation"""
+        """Handle member creation with Vault security"""
         print(f"🎯 CREATING MEMBER")
         print(f"📥 Data: {json.dumps(data, indent=2)}")
+
+        # Extract user info from headers
+        user_id = (
+            self.headers.get("X-User-Id", "anonymous")
+            if hasattr(self, "headers")
+            else "anonymous"
+        )
+        user_role = (
+            self.headers.get("X-User-Role", "guest")
+            if hasattr(self, "headers")
+            else "guest"
+        )
+        user_data = {"id": user_id, "role": user_role}
+
+        # Apply Vault security validation to text fields
+        vault_security = get_vault_security(debug_mode=True)
+
+        # Create a simple message with member data for validation
+        member_message = f"Name: {data.get('name', '')}, Email: {data.get('email', '')}, Phone: {data.get('phone', '')}"
+        sanitized_request, security_decisions = vault_security.validate_request(
+            user_data, member_message, {"operation": "create_member"}
+        )
+
+        # Check if request was blocked by Vault
+        if any(decision.get("action") == "block" for decision in security_decisions):
+            error_msg = "Member creation blocked by security policy"
+            print(f"🛡️ VAULT BLOCKED: {error_msg}")
+            self.send_json_response(
+                {
+                    "success": False,
+                    "detail": error_msg,
+                    "security_decisions": security_decisions,
+                },
+                403,
+            )
+            return
+
+        # Log security decisions
+        if security_decisions:
+            print(f"🛡️ VAULT DECISIONS: {security_decisions}")
 
         try:
             conn = get_db_connection()
