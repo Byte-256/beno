@@ -705,6 +705,57 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
             conn.close()
 
             print(f"✅ Negotiation started: {negotiation_id}")
+    
+            #
+            # ─────── SEND WHATSAPP NOTIFICATIONS ───────
+            #
+
+            print("\n📲 Starting WhatsApp notification process for negotiation...")
+            notified_guests = []
+
+            # Get invitees for this meeting to send WhatsApp messages
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT email FROM invitees WHERE meeting_id = ?", (meeting_id,)
+            )
+            invitees = cursor.fetchall()
+
+            for invitee in invitees:
+                email = invitee["email"]
+
+                # Find member by email to get phone number
+                cursor.execute("SELECT phone FROM members WHERE email = ?", (email,))
+                member = cursor.fetchone()
+
+                if member and member["phone"]:
+                    phone_number = member["phone"]
+                    print(f"📞 Found phone number for {email}: {phone_number}")
+
+                    # Construct negotiation message
+                    meeting_title = meeting["title"]
+                    deadline_str = datetime.fromisoformat(deadline).strftime(
+                        "%B %d, %Y at %I:%M %p"
+                    )
+
+                    message = (
+                        f"🗳️ Negotiation has started for: '{meeting_title}'!\n\n"
+                        f"Please share your preferences for the meeting time and location.\n"
+                        f"Deadline: {deadline_str}\n\n"
+                        f"We'll find the best time that works for everyone.\n\n"
+                        f"Best,\nThe Benovolent Team"
+                    )
+
+                    # Send WhatsApp message
+                    if send_whatsapp_message(phone_number, message):
+                        notified_guests.append(email)
+                else:
+                    print(
+                        f"🤷 No phone number found for {email}, skipping notification."
+                    )
+
+            conn.close()
+            print(f"📣 Notified guests about negotiation: {notified_guests}")
 
             response = {
                 "success": True,
@@ -713,6 +764,7 @@ class SimpleBackendHandler(BaseHTTPRequestHandler):
                 "proposed_times": proposed_times,
                 "proposed_locations": proposed_locations,
                 "deadline": deadline,
+                "notified_guests": notified_guests,
             }
 
             self.send_json_response(response)
